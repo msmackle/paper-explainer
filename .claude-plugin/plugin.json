@@ -1,7 +1,7 @@
 {
   "name": "paper-explainer",
   "displayName": "Paper Explainer",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Turn any research paper into a narrated, animated deep dive: story-first scripting with jargon checks, Manim animation with a directed camera, local neural voice, and render, critique and QA loops.",
   "author": {
     "name": "Kamal"

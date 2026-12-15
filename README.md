@@ -1,6 +1,8 @@
 # Paper Explainer
 
-A Claude Code plugin that turns a research paper into a narrated, animated deep dive that a newcomer can follow.
+A Claude Code plugin that turns a research paper, or any other PDF, into a narrated, animated explainer pitched at the audience you choose: a newcomer by default, or a 7th grader, a 12th grader, a third-year university student, a specialist, or anyone you can describe.
+
+> This is a fork of [kamal20122012/paper-explainer](https://github.com/kamal20122012/paper-explainer). It adds a selectable audience and support for PDFs that aren't research papers; see [Audiences](#audiences) and [Sources](#sources). The example videos below were made with the original.
 
 ![Demo: clips from the Score SDE explainer the plugin made](docs/demo.gif)
 
@@ -11,6 +13,8 @@ Both were made end to end by the plugin from the paper's PDF.
 
 ```
 /paper-explainer:explain-paper 1706.03762
+/paper-explainer:explain-paper ~/Downloads/biology-ch8.pdf --pages 3-21 --audience grade7
+/paper-explainer:explain-paper report.pdf --audience "city councillors, no engineering background"
 ```
 
 The scenes are built in parallel, and each one is rendered, looked at, and fixed before you see it. After that you give notes in plain English ("scene 4 is too fast", "use a different analogy in the hook") and only the affected scenes are re-rendered.
@@ -26,10 +30,12 @@ Most "paper to video" tools produce narrated slides, or animation code that runs
 ## How it works
 
 ```
-paper ──fetch──▶ paper/ (text, page renders, figures)
-      ──paper-analyst──▶ analysis.md        fact base, with page refs for every number
-      ──storyteller────▶ storyboard.yaml    scenes, beat-by-beat narration, visual directions, color vocabulary, glossary
-      ──lint-story + intuition-critic──▶ jargon curve, newcomer read-through, rewrites (before any animation)
+PDF ───new + fetch──▶ brief.yaml (audience, focus) + paper/ (text, page renders, figures)
+      ──paper-analyst──▶ analysis.md        fact base, with page refs for every number; audience-neutral
+      ──storyteller────▶ storyboard.yaml    scenes, beat-by-beat narration, visual directions, color vocabulary, glossary,
+                                            written for the audience in brief.yaml
+      ──lint-story + intuition-critic──▶ jargon curve against the audience's limits, read-through as that viewer, rewrites
+                                            (before any animation)
       ──kit────────────▶ scenes/kit.py + handoffs.py   shared props, home positions, exact scene-boundary frames
       ──scene-coder ×N (parallel)──▶ scenes/*.py   Manim + explainer_kit
              └─ render → contact sheet + layout check → critique → fix (loop)
@@ -131,14 +137,18 @@ explainer doctor --get-voice  # optional: free local neural voice (~340 MB)
 
 | Command | What it does |
 |---------|--------------|
-| `/paper-explainer:explain-paper <arxiv-id \| url \| pdf> [dir]` | Full pipeline, straight to a watchable draft |
+| `/paper-explainer:explain-paper <arxiv-id \| url \| pdf> [dir] [--audience …] [--focus "…"] [--pages a-b]` | Full pipeline, straight to a watchable draft |
 | `/paper-explainer:revise <dir> "<notes>"` | Apply feedback to a draft |
 
 The skills drive a bundled CLI, `scripts/explainer`. The installer puts it on PATH as `explainer`
 (`~/.local/bin`). In Claude Code it runs from the plugin folder:
 
 ```
-explainer fetch 1706.03762 my-video     # paper text, page renders, figures
+explainer audience                      # list the audience presets
+explainer new my-video --audience grade12 --focus "why attention replaces recurrence"
+explainer fetch 1706.03762 my-video     # source text, page renders, figures (arXiv id, URL, or any PDF)
+explainer fetch book.pdf my-video --pages 31-58   # one chapter of a long PDF
+explainer audience my-video             # show this project's audience (--set <audience> to change it)
 explainer scaffold my-video             # stub scene files from the storyboard
 explainer render my-video qkv --sheet   # draft-render one scene + contact sheet
 explainer render my-video -q h          # final quality, all scenes in parallel
@@ -146,6 +156,60 @@ explainer stitch my-video -q h          # final mp4 + subtitles
 explainer lint-story my-video           # jargon curve / grounding check of the script
 explainer qa my-video -q h              # audio, sync, captions, cut continuity, layout
 ```
+
+## Audiences
+
+`--audience` sets who the video is for. It is stored in the project's `brief.yaml`, and
+every stage reads it: the storyteller picks the hook, the running example, the depth
+and the maths for that viewer; the intuition critic reads the script *as* that viewer;
+`lint-story` checks the script against that audience's limits; the scene coders and
+visual critics keep the screen within what that viewer can read.
+
+| Preset | Viewer | Length | Named terms | Maths |
+|---|---|---|---|---|
+| `grade7` | 7th grader, age 12 to 13 | 4 to 7 min | about 5 | none: counts, proportions, pictures |
+| `grade12` | 12th grader, age 17 to 18 | 6 to 10 min | about 8 | a few simple formulas |
+| `newcomer` (default) | smart adult outside the field | 6 to 12 min | about 10 | after the picture |
+| `undergrad` | 3rd-year university student in a related subject | 8 to 12 min | about 12 | expected; derive the key equation |
+| `graduate` | graduate student or practitioner | 8 to 12 min | about 14 | full notation |
+
+Common names resolve to a preset (`"high school"`, `"grade 9"`, `"3rd-year university student"`).
+Anything else is kept as written, e.g. `--audience "ICU nurses with no statistics"`: the
+orchestrator fills in the profile from your description and starts from the newcomer limits.
+`brief.yaml` is plain YAML, so you can edit any limit by hand.
+
+**Several audiences from one source.** Ask for them in one go ("make versions for a 7th
+grader, a 12th grader and a third-year student"), or do it yourself:
+
+```
+explainer new photo-g7 --audience grade7
+explainer fetch biology-ch8.pdf photo-g7 --pages 3-21
+#   … analyse once …
+explainer new photo-g12 --audience grade12   --from photo-g7    # copies paper/ and analysis.md
+explainer new photo-u3  --audience undergrad --from photo-g7
+```
+
+The source is fetched and analysed once; each audience then gets its own story, scenes and
+render. They are separate videos, not one video re-voiced, so each costs about as much as a
+single run. The scripts are written and shown to you side by side before anything is animated.
+
+## Sources
+
+The source can be an arXiv id or URL, any URL that serves a PDF, or a PDF on disk: a paper,
+a textbook chapter, a report, lecture notes, a standard, a manual. For anything that isn't
+already a PDF (a web page, a Word file, slides), save or print it to PDF first.
+
+- **Long PDFs.** One video explains one idea. Past about 80 pages, `fetch` stops, prints the
+  PDF's outline and asks for `--pages a-b`. Page numbers in the analysis are the PDF's own.
+- **Focus.** `--focus "…"` names the part or question to cover. Without it, the analyst
+  picks the idea the rest depends on and lists what it left out as candidates for other videos.
+- **Non-papers.** The storytelling method was written for papers (contribution, prior work,
+  results). For other kinds of document the skill maps each question to its counterpart,
+  e.g. "evidence" becomes the source's worked examples and figures.
+- **Scanned PDFs.** With no text layer the analyst reads the page images, which is slower
+  and less exact. Run OCR first (`ocrmypdf in.pdf out.pdf`) if you can.
+- **Titles.** PDF metadata is often wrong ("Microsoft Word - final_v3.docx"), so the title
+  falls back to the largest text on the first page. Override it with `--title`.
 
 ## What's inside
 
@@ -157,7 +221,7 @@ agents/           paper-analyst, storyteller, intuition-critic, scene-coder, vis
 scripts/explainer CLI wrapper (runs the runtime through `uv run --frozen` from the committed uv.lock;
                   venv cached in ~/.cache/paper-explainer)
 runtime/          explainer_kit: NarratedScene (camera, captions, layout check), components, LaTeX-free eq(),
-                  TTS, keyframes, stitch, qa, lint-story, optional Blender shots
+                  TTS, keyframes, stitch, qa, lint-story, audience presets (brief.py), optional Blender shots
 examples/xy-model/    worked example: manifold-aware diffusion for the XY model (arXiv 2602.07548)
 examples/attention/   worked example: "Attention Is All You Need" (made before the jargon checks)
 ```

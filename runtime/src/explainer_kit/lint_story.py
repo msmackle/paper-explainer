@@ -12,7 +12,12 @@ per scene, so the drift is visible before any rendering:
                  used, per 100 spoken words
   - grounding    share of beats that touch the running example (anchor words)
   - numbers      numbers spoken per beat
-  - long beats   beats over 32 words
+  - long beats   beats over the audience's word limit (32 for the default audience)
+
+The thresholds come from the project's audience (brief.yaml, see
+`explainer audience`): a 7th-grade video gets a stricter word list, shorter
+beats and a smaller term budget than one for third-year students. The numbers
+below are the default (newcomer) audience's.
 
 Rules (from skills/paper-storytelling, "Jargon and intuition"):
   FAIL  a glossary term is used before the scene that introduces it
@@ -23,6 +28,8 @@ Rules (from skills/paper-storytelling, "Jargon and intuition"):
   WARN  a rare word is spoken that isn't a glossary term (unexplained jargon),
         unless listed in `plain_words:` (e.g. playful words like "jiggle")
   WARN  a glossary entry lacks a plain definition or an intuition
+  WARN  more named (key + support) terms than the audience's budget
+  WARN  far more or fewer scenes than the audience's target
   WARN  templating: "X is called Y" more than twice; 3 beats in a row with the same
         opener; consecutive concepts with the same `move:`; one move for most concepts;
         more than 2 `weight: key` concepts
@@ -55,10 +62,10 @@ NAMING = re.compile(
     r"\b(?:called|named|known as|we call(?: it| this| that)?)\s+(?:a |an |the )?"
     r"([A-Za-z][\w\-–' ]{2,40}?)(?=[\.,:;!?]|$)", re.I)
 THATS = re.compile(r"\b(?:that's|this is)\s+(?:a |an |the )?([A-Za-z][\w\-–']*(?: [A-Za-z][\w\-–']*){0,2})(?=[\.,:;!?])", re.I)
-RARE_ZIPF = 3.4  # wordfreq Zipf score: below this, most listeners don't use the word
+RARE_ZIPF = 3.4  # wordfreq Zipf score: below this, most listeners don't use the word (default audience)
 
 
-def _rare(word: str) -> bool:
+def _rare(word: str, zipf: float = RARE_ZIPF) -> bool:
     try:
         from wordfreq import zipf_frequency
     except ImportError:
@@ -69,9 +76,9 @@ def _rare(word: str) -> bool:
     forms = {w, w.rstrip("s"), w.removesuffix("es"), w.removesuffix("ing"), w.removesuffix("ing") + "e",
              w.removesuffix("ed"), w.removesuffix("d"), w.removesuffix("ies") + "y"}
     forms = [f for f in forms if len(f) > 2]
-    if not forms or zipf_frequency(word, "en") >= RARE_ZIPF:
+    if not forms or zipf_frequency(word, "en") >= zipf:
         return False
-    return max(zipf_frequency(f, "en") for f in forms) < RARE_ZIPF
+    return max(zipf_frequency(f, "en") for f in forms) < zipf
 ACRO = re.compile(r"\b[A-Z][A-Z0-9]{1,6}s?\b")
 NUM = re.compile(r"\b\d[\d,\.]*\b")
 OK_ACRO = {"AI", "OK", "TV", "US", "UK", "I"}
@@ -86,6 +93,13 @@ def _has(term: str, text: str) -> bool:
 
 
 def lint(project: Path) -> tuple[list[str], list[str], list[dict]]:
+    from . import brief
+
+    aud = brief.load(project)["audience"]
+    lim = aud["limits"]
+    who = aud["id"]
+    zipf, beat_words = float(lim["rare_zipf"]), int(lim["beat_words"])
+    per_scene, min_ground = int(lim["terms_per_scene"]), float(lim["min_grounding"])
     sb = yaml.safe_load((project / "storyboard.yaml").read_text())
     scenes = sb["scenes"]
     order = {s["id"]: i for i, s in enumerate(scenes)}
@@ -126,8 +140,8 @@ def lint(project: Path) -> tuple[list[str], list[str], list[dict]]:
             tag = f"{s['id']} b{bi + 1}"
             w = _words(say)
             words += len(w)
-            if len(w) > 32:
-                warns.append(f"{tag}: {len(w)} words in one beat (max ~32): split it")
+            if len(w) > beat_words:
+                warns.append(f"{tag}: {len(w)} words in one beat (max ~{beat_words} for {who}): split it")
             nums += len(NUM.findall(say))
             beat_new = []
             # glossary use / introduction
@@ -142,7 +156,7 @@ def lint(project: Path) -> tuple[list[str], list[str], list[dict]]:
                         beat_new.append(g["term"])
             # naming phrases ("called X"; "That's a <rare word>")
             named = [m.group(1) for m in NAMING.finditer(say)]
-            named += [m.group(1) for m in THATS.finditer(say) if any(_rare(x) for x in _words(m.group(1)))]
+            named += [m.group(1) for m in THATS.finditer(say) if any(_rare(x, zipf) for x in _words(m.group(1)))]
             for t in named:
                 t = t.strip().lower()
                 if len(t.split()) <= 5 and t not in (x.lower() for x in new_terms) and t.split()[0] not in STOP:
@@ -150,7 +164,7 @@ def lint(project: Path) -> tuple[list[str], list[str], list[dict]]:
                     beat_new.append(t)
             # rare words not taught via the glossary
             for x in set(w):
-                if x in g_words or x in plain_ok or not _rare(x) or x.upper() in OK_ACRO:
+                if x in g_words or x in plain_ok or not _rare(x, zipf) or x.upper() in OK_ACRO:
                     continue
                 jargon_hits += 1
                 if x not in rare_seen:
@@ -184,10 +198,10 @@ def lint(project: Path) -> tuple[list[str], list[str], list[dict]]:
         rows.append({"scene": s["id"], "beats": len(beats), "words": words,
                      "new": sorted(set(new_terms)), "jargon": 100 * jargon_hits / max(1, words),
                      "grounding": grounded / n, "ungrounded_run": longest_run, "nums": nums / n})
-        if len(set(new_terms)) > 2:
+        if len(set(new_terms)) > per_scene:
             warns.append(f"{s['id']}: {len(set(new_terms))} new terms in one scene ({', '.join(sorted(set(new_terms)))}): "
-                         "max 2; move one to its own scene or describe it without naming it")
-        if grounded / n < 0.5:
+                         f"max {per_scene}; move one to its own scene or describe it without naming it")
+        if grounded / n < min_ground:
             warns.append(f"{s['id']}: only {grounded}/{n} beats touch the running example ({', '.join(anchors[:5])}…)")
         if longest_run >= 4:
             warns.append(f"{s['id']}: {longest_run} beats in a row never touch the running example: re-ground")
@@ -223,6 +237,21 @@ def lint(project: Path) -> tuple[list[str], list[str], list[dict]]:
     n_key = sum(g.get("weight") == "key" for g in glossary)
     if glossary and n_key > 2:
         warns.append(f"glossary: {n_key} concepts marked key: a video has room for 1–2 set pieces")
+    # Budgets that only apply when the project names its audience, so storyboards
+    # written before brief.yaml existed lint exactly as they used to.
+    if (project / "brief.yaml").exists():
+        named = [g["term"] for g in glossary if g.get("weight", "support") in ("key", "support")]
+        if len(named) > int(lim["terms_total"]):
+            warns.append(f"glossary: {len(named)} key/support terms; the {who} audience has room for about "
+                         f"{lim['terms_total']}. Describe the least-used ones in plain words instead of naming them")
+        lo, hi = lim["scenes"]
+        if not lo - 1 <= len(scenes) <= hi + 1:
+            warns.append(f"{len(scenes)} scenes; the {who} audience's target is {lo} to {hi}")
+        declared = sb.get("audience")
+        declared = declared.get("id") if isinstance(declared, dict) else declared
+        if declared and declared != who:
+            warns.append(f"storyboard.yaml was written for audience '{declared}' but brief.yaml says '{who}': "
+                         "re-run the storyteller")
 
     third = max(1, len(rows) // 3)
     base = sum(r["jargon"] for r in rows[:third]) / third
@@ -238,7 +267,11 @@ def lint(project: Path) -> tuple[list[str], list[str], list[dict]]:
 
 
 def main_cli(project: Path) -> int:
+    from . import brief
+
     fails, warns, rows = lint(project)
+    aud = brief.load(project)["audience"]
+    print(f"audience: {aud['id']} ({aud['label']})\n")
     print(f"{'scene':<14}{'beats':>6}{'jargon/100w':>13}{'grounded':>10}{'nums/beat':>10}  new terms")
     peak = max((r["jargon"] for r in rows), default=1) or 1
     for r in rows:
