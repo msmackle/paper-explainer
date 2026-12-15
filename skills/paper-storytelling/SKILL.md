@@ -1,6 +1,6 @@
 ---
 name: paper-storytelling
-description: How to turn a research paper into a gripping, accurate deep-dive narrative that a newcomer can follow. Use when writing or revising story.md or the narration of a paper-explainer video, when choosing the hook, running example, or analogy, or when a script feels like a summary instead of a story.
+description: How to turn a research paper, or any other source document, into a gripping, accurate narrative pitched at a chosen audience (a newcomer by default; a 7th grader, a 12th grader, a third-year student or a specialist when brief.yaml says so). Use when writing or revising story.md or the narration of a paper-explainer video, when choosing the hook, running example, or analogy, when adapting a script to a different audience, or when a script feels like a summary instead of a story.
 allowed-tools: Bash("${CLAUDE_PLUGIN_ROOT}/scripts/explainer" *)
 ---
 
@@ -18,11 +18,54 @@ viewer *rediscover* it. Your job is to reverse the paper's order: start from the
 problem the authors felt, let the viewer feel it too, and make the key idea feel
 inevitable by the time it arrives.
 
+## Step 0: Know the viewer
+
+The same idea told to a 12-year-old and to a third-year student is two different
+videos, and neither is a watered-down copy of the other. Before writing, run
+`explainer audience <project>`. It prints the project's audience from
+`brief.yaml` (the `newcomer` preset when there is none):
+
+- **viewer / knows / does not know:** who is watching and what they bring.
+- **maths:** how much notation the screen and the narration may carry.
+- **depth:** how much of the mechanism this video owes them.
+- **limits:** scene count, minutes, words per beat and the term budget.
+  `explainer lint-story` enforces these, so they replace the default numbers
+  quoted in this skill (8 to 12 scenes, about 30 words a beat, 2 new terms a
+  scene, 8 to 10 named terms).
+
+What changes with the audience, and what never does:
+
+| | Younger or further from the field | Closer to the field |
+|---|---|---|
+| **Hook** | A puzzle from their own life | A puzzle from their coursework or practice |
+| **Running example** | Something they can hold or have seen: a playground, a recipe, a phone | The field's own smallest case: a 3×3 matrix, a toy dataset |
+| **Mechanism** | The one piece the idea can't do without; the rest named as "more steps" | Every piece, and the choices a practitioner would question |
+| **Maths** | Counts, sizes, proportions, pictures | Equations after the picture; derive the key one |
+| **Names** | Almost none; plain handles throughout | The standard names, since they will need to search and read on |
+| **`familiar` weight** | Very little is familiar: gloss "average", "model", "data" | Standard coursework is familiar: explaining it is patronizing |
+| **Evidence** | One number, at human scale | The comparison, the baseline and the caveat |
+
+What never changes: one running example, but/therefore causation, show before you
+name, and accuracy. A simpler audience gets *less* of the truth, never a false
+version of it. If a simplification is only roughly right, say "roughly"; if a
+piece is skipped, say there is more. Record the skipped pieces in the
+storyboard's `leaves_out:`. And never talk down: a 12-year-old is as smart as the
+adult they will become, with less vocabulary and less patience for filler.
+
+Write the three audience fields in storyboard.yaml (`assumes:`, `teaches:`,
+`leaves_out:`) by sorting the "Prerequisites, by level" list in analysis.md
+against what this viewer knows.
+
+**Several audiences from one source** share `analysis.md` and nothing else. Write
+each storyboard from the analysis, not from another audience's storyboard:
+rewording a script for adults into shorter words keeps its structure, and it is
+the structure (which example, which pieces, how many steps) that should differ.
+
 ## Step 1: Find the story before writing anything
 
-Read the whole paper (paper/paper.md, and look at paper/pages/*.png for figures).
+Read the whole source (paper/paper.md, and look at paper/pages/*.png for figures).
 Answer these in `analysis.md`; if you cannot answer one, you have not understood
-the paper yet:
+it yet:
 
 1. **The one-sentence contribution.** No jargon. "Let every word look directly at
    every other word, instead of passing notes down a line."
@@ -40,10 +83,46 @@ the paper yet:
    matrix, a tiny graph, a single image patch) that can carry the *whole* video.
    Concrete beats abstract every time. Small enough to show every number.
 8. **Honest limits.** What the paper does not show, or where it is weak.
+9. **Prerequisites, by level.** Everything a viewer needs in order to follow,
+   each tagged `everyday`, `middle school`, `high school`, `early university` or
+   `specialist`. The analysis stays audience-neutral; the storyteller sorts this
+   list against brief.yaml.
+10. **Levels of explanation.** What a truthful version with no algebra looks
+    like, and the first thing that has to be left out to get there.
+
+### Sources that aren't research papers
+
+The source may be a textbook chapter, a report, lecture notes, a standard or a
+manual. The questions still work; read them like this:
+
+| Question | Research paper | Textbook, notes, documentation | Report, policy or briefing |
+|---|---|---|---|
+| 1. Contribution | What the authors add | The one idea a reader should leave with | The finding or recommendation |
+| 2. Pain before | What failed before this work | The question a learner can't answer without it; the mistake people make without it | The problem that prompted the report |
+| 3. Key insight | The move that makes it work | The reframing that makes the topic click | The reasoning that leads to the conclusion |
+| 4. But → therefore | Each mechanism and its reason | Each step of the concept and why it is needed; each caveat and the rule it produces | Each objection and how the report answers it |
+| 5. Evidence | Results vs baselines | Worked examples, derivations, canonical data, the source's own figures | The data, with who collected it and when |
+| 6. What it opened up | Later work | Where the idea is used | What changes if the recommendation is followed |
+| 8. Limits | What isn't shown | Where the simple model stops being true | What the report doesn't cover, and who wrote it |
+
+Two more things apply to these sources:
+- **Scope.** A paper usually holds one idea; a chapter or a report holds several.
+  Pick one for this video (the `focus:` in brief.yaml, or the idea the rest
+  depends on) and list the others in analysis.md as "Other videos in this source".
+  A video that tours every heading of a chapter is a summary, not a story.
+- **Rediscovery still applies.** A textbook states results in the order that is
+  easiest to check. Tell them in the order someone would find them: the question
+  first, a wrong first guess if the source or history offers one, then the idea.
+  In the arc below, "the authors" becomes "whoever first faced this question", and
+  if the source doesn't say who that was, pose it as the viewer's own question
+  rather than inventing a history.
 
 ## Step 2: The arc
 
-Default arc for a deep dive (6 to 12 minutes). Adapt it, but have a reason.
+Default arc for a deep dive (6 to 12 minutes for the default audience; shorter for
+younger ones, see the audience's `limits`). Adapt it, but have a reason. For a short
+video, merge acts 2 and 3, keep one mechanism piece, and fold evidence and legacy
+into one scene; never drop the hook, the key insight or the payoff.
 
 | # | Act | Job | Typical length |
 |---|-----|-----|----------------|
@@ -99,7 +178,8 @@ Default arc for a deep dive (6 to 12 minutes). Adapt it, but have a reason.
   invent results, dates, or author motives. Simplify, but never say something
   false; if a simplification bends the truth, say so in one clause ("roughly").
 - **Respect the viewer.** Assume they are smart and missing context, not slow.
-  No "simply", no "obviously", no "as we all know".
+  No "simply", no "obviously", no "as we all know". This holds at every age:
+  for a young audience change the vocabulary and the examples, not the respect.
 
 ## Jargon and intuition
 
@@ -173,7 +253,7 @@ Otherwise, **describe it every time** ("the polish step", not "MALA").
 For proper-noun methods and long official names, say the plain handle and show
 the official name as a small MUTED on-screen label for the curious.
 
-Budget:
+Budget (default audience; `explainer audience <project>` gives this project's):
 - at most **1 new named term per beat**, **2 per scene**, about **8–10 for the
   whole video**;
 - acronyms are spoken only if the viewer will hear them 3 or more times, and are
@@ -243,7 +323,12 @@ a spotlight" (says nothing about how).
 
 ## Self-check before handing off
 
-- Could a smart 17-year-old follow the first two minutes?
+- Could the viewer in brief.yaml (by default, a smart 17-year-old) follow the first
+  two minutes, and would they want to?
+- Is every item in `assumes:` something this viewer really has, and is everything
+  in `teaches:` actually taught before it is used?
+- Does the screen respect the audience's `maths:` line in every `visual`?
+- Is each simplification still true, and is each skipped piece in `leaves_out:`?
 - Does every mechanism enter with a problem that motivates it?
 - Is the running example present in at least 70% of beats?
 - Is there a moment where the viewer could predict the next step themselves?
@@ -254,5 +339,5 @@ a spotlight" (says nothing about how).
 - Does every key or support concept leave behind its need, picture and plain words before it's used?
 - Do consecutive concepts enter with different moves, and do names arrive in varied ways?
 - Is the second half as grounded as the first (`explainer lint-story` curve flat)?
-- Could the narration be read aloud to someone outside the field without one
-  "wait, what's that?"
+- Could the narration be read aloud to a member of the audience without one
+  "wait, what's that?" (or, for an expert audience, one "yes, I know")?

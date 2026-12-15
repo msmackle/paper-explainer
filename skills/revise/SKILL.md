@@ -32,6 +32,13 @@ Arguments: `$ARGUMENTS`
    - *Global* (voice, speed, colors): `voice:` in storyboard.yaml; speed via
      `speed = 0.95` on scenes or the `PAPER_EXPLAINER_SPEED` env var; colors in `colors:`.
      These affect every scene, so re-render all of them.
+   - *Audience* ("too hard for my 12-year-old", "this is for final-year students,
+     skip the basics"): a note about pitch in one or two scenes is a narration
+     note; fix those beats to fit `explainer audience <project>`. A change of
+     audience is a new story: `explainer audience <project> --set <audience>`,
+     re-run the `storyteller` and the intuition pass, then re-code the scenes whose
+     beats changed. To keep the old version as well, make a sibling project
+     instead: `explainer new <project>-<audience-id> --audience <audience> --from <project>`.
 3. **Apply** the smallest change that addresses the note. For several unrelated
    scenes, use parallel `scene-coder` agents.
 4. **Verify:** `explainer render <project> <ids> -q l --sheet` and Read each

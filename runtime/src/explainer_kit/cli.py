@@ -1,8 +1,12 @@
 """`explainer` command line: the single entry point skills and agents call.
 
     explainer doctor                       check toolchain, offer fixes
-    explainer new <project_dir>            scaffold a project folder
-    explainer fetch <arxiv|pdf> <project>  download + extract the paper
+    explainer new <project_dir> [--audience <preset|"description">] [--focus "..."] [--from <project>]
+                                           scaffold a project folder and its brief.yaml
+    explainer audience [<project>] [--set <preset|"description">]
+                                           list audience presets, or show/change a project's
+    explainer fetch <arxiv-id|url|file.pdf> <project> [--pages a-b] [--title "..."]
+                                           download + extract the source document
     explainer render <project> [scene_id ...] [-q l|m|h] [--sheet]
     explainer sheet <mp4>                  keyframe contact sheet
     explainer stitch <project> [-q h]      concatenate scenes + subtitles
@@ -114,15 +118,48 @@ def new(a: argparse.Namespace) -> int:
     gi = p / ".gitignore"
     if not gi.exists():
         gi.write_text("media/\n__pycache__/\n")
+    from . import brief
+
+    if a.source_project:
+        for name in brief.copy_source(Path(a.source_project), p):
+            print(f"copied {name} from {a.source_project}")
+    brief.write(p, a.audience, a.focus)
     print(p.resolve())
+    print(brief.describe(brief.load(p)["audience"]))
+    return 0
+
+
+def audience_cmd(a: argparse.Namespace) -> int:
+    from . import brief
+
+    if not a.project:
+        print(brief.list_presets())
+        return 0
+    p = Path(a.project)
+    if not p.is_dir():
+        raise SystemExit(f"{p}: no such project folder (to see the presets, run `explainer audience`)")
+    if a.set is not None:
+        brief.write(p, a.set)
+        print("brief.yaml updated. The story is written for an audience, so re-run the storyteller "
+              "(and then the scenes whose beats change).")
+    b = brief.load(p)
+    print(brief.describe(b["audience"]))
+    if b.get("focus"):
+        print(f"focus: {b['focus']}")
+    if not (p / "brief.yaml").exists():
+        print("(no brief.yaml in this project: using the default audience)")
     return 0
 
 
 def fetch(a: argparse.Namespace) -> int:
     from .fetch import main as fetch_main
 
-    sys.argv = ["fetch", a.source, a.project]
-    fetch_main()
+    argv = [a.source, a.project]
+    if a.pages:
+        argv += ["--pages", a.pages]
+    if a.title:
+        argv += ["--title", a.title]
+    fetch_main(argv)
     return 0
 
 
@@ -264,11 +301,23 @@ def main() -> None:
 
     n = sub.add_parser("new")
     n.add_argument("project")
+    n.add_argument("--audience", help='who the video is for: a preset id (see `explainer audience`) '
+                                      'or any description in quotes. Default: newcomer')
+    n.add_argument("--focus", help="the part or question of the source this video should cover")
+    n.add_argument("--from", dest="source_project", metavar="PROJECT",
+                   help="reuse another project's fetched source and analysis.md (same source, new audience)")
     n.set_defaults(fn=new)
 
-    f = sub.add_parser("fetch")
+    au = sub.add_parser("audience", help="list audience presets, or show/change a project's audience")
+    au.add_argument("project", nargs="?")
+    au.add_argument("--set", metavar="AUDIENCE", help="change the project's audience")
+    au.set_defaults(fn=audience_cmd)
+
+    f = sub.add_parser("fetch", help="arXiv id, URL to a PDF, or path to any PDF")
     f.add_argument("source")
     f.add_argument("project")
+    f.add_argument("--pages", help="only read this page range, e.g. 12-40 (for a chapter of a long PDF)")
+    f.add_argument("--title", help="title to use instead of the PDF's own")
     f.set_defaults(fn=fetch)
 
     sc = sub.add_parser("scaffold")

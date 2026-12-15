@@ -17,6 +17,10 @@ Read first:
 - ${CLAUDE_PLUGIN_ROOT}/skills/manim-scene-craft/SKILL.md (API, components, layout rules, traps)
 - ${CLAUDE_PLUGIN_ROOT}/skills/visual-critique/SKILL.md (how you will review)
 - The project's `storyboard.yaml` (your scenes' beats and `colors:`) and `analysis.md`
+- `explainer audience <project>`: who is watching. Its `maths:` line binds the screen as
+  well as the narration (if it says no equations, show counts, sizes and pictures, and
+  never reach for `eq()`). For school-age audiences use fewer objects at once, larger
+  labels, everyday words on every label, and axes only when the narration reads them out.
 - For style: ${CLAUDE_PLUGIN_ROOT}/examples/xy-model/scenes/ (a shared kit.py with HOME_* positions,
   handoffs.py, and scenes using the camera, e.g. s07_flat.py)
 

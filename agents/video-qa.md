@@ -52,8 +52,10 @@ tiles alongside the beat narration. For each beat, ask:
    frames that are empty, mid-transition, or still showing the previous idea.
 2. **Is every number on screen correct?** Check it against `analysis.md`; the page
    references are there. A number that appears in two scenes must match in both.
-3. **Would a newcomer follow this?** Flag jargon used before it is defined, two new
-   ideas in one beat, and symbols with no words next to them.
+3. **Would the intended viewer follow this?** (`explainer audience <project>` says who;
+   a newcomer by default.) Flag jargon used before it is defined, two new ideas in
+   one beat, symbols with no words next to them, and any maths on screen beyond the
+   audience's `maths:` line.
 4. **Readability:** text overlapping the caption box at the bottom, text smaller
    than captions, low contrast, and clutter (more than about 5 groups on screen).
 5. **Continuity across scene cuts:** compare the last frame of each scene with the
